@@ -82,4 +82,24 @@ class OpenAiDriver extends AbstractAiDriver
             return null;
         }
     }
+
+    public function speak(string $text, array $options = []): ?string
+    {
+        $this->ensureClient();
+
+        $model = $options['model'] ?? 'tts-1';
+        $voice = $options['voice'] ?? 'alloy';
+
+        try {
+            $response = $this->client->audio()->speech([
+                'model' => $model,
+                'input' => $text,
+                'voice' => $voice,
+            ]);
+
+            return $response; // The client returns the raw binary string for speech
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
 }

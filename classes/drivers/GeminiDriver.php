@@ -31,47 +31,75 @@ class GeminiDriver extends AbstractAiDriver
     protected function performChat(array $messages, array $options): string
     {
         $this->ensureClient();
+        $apiKey = Settings::get('gemini_api_key');
 
-        $model = $options['model'] ?? 'gemini-2.0-flash';
+        $model = $options['model'] ?? 'gemini-flash-lite-latest';
         
-        // Extract system instruction if present in messages (gemini specific handling)
-        // Although parent handles it, Gemini driver might prefer withSystemInstruction
-        // usage over just prepending to prompt if using gemini client features.
-        // However, the google-gemini-php client supports chat history normally.
+        // Strip models/ prefix if present to avoid double prefix in URL
+        if (strpos($model, 'models/') === 0) {
+            $model = substr($model, 7);
+        }
         
-        $gemini = $this->client->generativeModel($model);
-
-        // Check for system message in array and extract it for withSystemInstruction
+        // Prepare content and system instruction
+        $content = [];
         $systemInstruction = null;
-        $chatHistory = [];
-        
-        foreach ($messages as $k => $msg) {
+
+        foreach ($messages as $msg) {
             if ($msg['role'] === 'system') {
-                $systemInstruction = $msg['content'];
-                unset($messages[$k]);
+                $systemInstruction = ['parts' => [['text' => $msg['content']]]];
+            } else {
+                // OpenAI 'assistant' role maps to Gemini 'model' role
+                $role = ($msg['role'] === 'assistant') ? 'model' : 'user';
+                $content[] = [
+                    'role' => $role,
+                    'parts' => [['text' => $msg['content']]]
+                ];
             }
         }
 
+        // Handle temperature and other config
+        $generationConfig = [];
+        if (isset($options['temperature'])) {
+            $generationConfig['temperature'] = $options['temperature'];
+        }
+        if (isset($options['max_tokens'])) {
+            $generationConfig['maxOutputTokens'] = $options['max_tokens'];
+        }
+
+        $payload = [
+            'contents' => $content,
+            'generationConfig' => (object)$generationConfig // Ensure object
+        ];
+
         if ($systemInstruction) {
-             $gemini = $gemini->withSystemInstruction($systemInstruction);
+            $payload['systemInstruction'] = $systemInstruction;
         }
 
-        // Gemini PHP client chat method expects history + last message
-        // But generateContent is simpler for one-off if we format it right.
-        // Let's stick to generateContent with manual formatting for now as previously working
-        // OR try to use startChat if we want multi-turn.
-        // For stateless Agent::chat, generateContent is fine.
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
-        $prompt = '';
-        foreach ($messages as $msg) {
-            $roleLabel = ($msg['role'] === 'user') ? 'User' : 'Model';
-            $prompt .= "{$roleLabel}: " . $msg['content'] . "\n";
+        try {
+            $client = new \GuzzleHttp\Client();
+            $response = $client->post($url, [
+                'json' => $payload,
+                'headers' => ['Content-Type' => 'application/json']
+            ]);
+
+            $json = json_decode($response->getBody(), true);
+            
+            // Extract text from candidates
+            // Structure: candidates[0].content.parts[0].text
+            if (isset($json['candidates'][0]['content']['parts'][0]['text'])) {
+                return $json['candidates'][0]['content']['parts'][0]['text'];
+            }
+            
+            // Fallback for unexpected structure
+            return '';
+
+        } catch (\GuzzleHttp\Exception\ClientException $e) {
+             throw new \Exception("Gemini API Error: " . $e->getResponse()->getBody()->getContents());
+        } catch (\Throwable $e) {
+            throw new \Exception("Gemini Request Failed: " . $e->getMessage());
         }
-        $prompt .= "Model: ";
-
-        $result = $gemini->generateContent($prompt);
-
-        return $result->text();
     }
 
     public function embed(string $text): array
@@ -131,6 +159,66 @@ class GeminiDriver extends AbstractAiDriver
                     }
                 }
             }
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return null;
+    }
+
+    public function speak(string $text, array $options = []): ?string
+    {
+        $this->ensureClient();
+
+        // Merge fluent config
+        $options = array_merge($this->config, $options);
+        $apiKey = Settings::get('gemini_api_key');
+
+        $model = $options['model'] ?? 'gemini-2.5-flash-preview-tts';
+        
+        // Strip models/ prefix if present
+        if (strpos($model, 'models/') === 0) {
+            $model = substr($model, 7);
+        }
+
+        $voiceName = $options['voice'] ?? 'Kore';
+
+        $payload = [
+            "contents" => [
+                [
+                    "parts" => [
+                        ["text" => $text]
+                    ]
+                ]
+            ],
+            "generationConfig" => [
+                "responseModalities" => ["AUDIO"],
+                "speechConfig" => [
+                    "voiceConfig" => [
+                        "prebuiltVoiceConfig" => [
+                            "voiceName" => $voiceName
+                        ]
+                    ]
+                ]
+            ]
+        ];
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+
+        try {
+            $client = new \GuzzleHttp\Client();
+            $response = $client->post($url, [
+                'json' => $payload,
+                'headers' => ['Content-Type' => 'application/json']
+            ]);
+
+            $json = json_decode($response->getBody(), true);
+            
+            // Extract inline audio data
+            if (isset($json['candidates'][0]['content']['parts'][0]['inlineData']['data'])) {
+                return base64_decode($json['candidates'][0]['content']['parts'][0]['inlineData']['data']);
+            }
+
         } catch (\Throwable $e) {
             return null;
         }

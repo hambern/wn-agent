@@ -27,4 +27,13 @@ interface AiDriver
      * @return string|null
      */
     public function image(string $prompt, array $options = []): ?string;
+
+    /**
+     * Generate audio from text (Text-to-Speech).
+     *
+     * @param string $text
+     * @param array $options
+     * @return string|null
+     */
+    public function speak(string $text, array $options = []): ?string;
 }

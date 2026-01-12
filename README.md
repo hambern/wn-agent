@@ -102,6 +102,32 @@ $blob = Agent::driver('openai')->image('A cute robot', [
 ]);
 ```
 
+### Audio Generation (Text-to-Speech)
+
+Generate audio from text prompts. The method returns raw binary audio data (e.g., WAV/MP3).
+
+```php
+// Basic usage
+$audioData = Agent::driver('gemini')->speak('Hello world!');
+file_put_contents('hello.wav', $audioData);
+```
+
+**Configuration (Voice, Model):**
+
+```php
+// Google Gemini Example
+$audioData = Agent::driver('gemini')->speak('Welcome to the future.', [
+    'voice' => 'Kore', // Voices: Kore, Puck, Zephyr, etc.
+    'model' => 'gemini-2.5-flash-preview-tts',
+]);
+
+// OpenAI Example
+$audioData = Agent::driver('openai')->speak('Hello there.', [
+    'model' => 'tts-1',
+    'voice' => 'alloy',
+]);
+```
+
 ### Embeddings
 
 Generate vector embeddings for text, useful for semantic search or RAG applications:
@@ -116,5 +142,5 @@ $vectors = Agent::embed('This is a sentence to embed.');
 This plugin uses a manager pattern. To add a new driver:
 
 1.  Create a class that extends `Hambern\Agent\Classes\AbstractAiDriver`.
-2.  Implement `performChat(array $messages, array $options): string` and `embed(string $text): array`.
+2.  Implement `performChat(array $messages, array $options): string`, `embed(string $text): array`, `image(string $prompt, array $options): ?string` and `speak(string $text, array $options): ?string`.
 3.  Register your driver in the `AgentManager`.
