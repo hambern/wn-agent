@@ -1,0 +1,8 @@
+/vendor
+/node_modules
+.DS_Store
+.idea
+.vscode
+test_*.php
+pixel_*.png
+*.log

@@ -1,0 +1,35 @@
+fields:
+    openai_api_key:
+        label: OpenAI API Key
+        type: text
+        span: auto
+        comment: 'Enter your OpenAI API secret key'
+
+    openai_organization:
+        label: OpenAI Organization ID
+        type: text
+        span: auto
+        comment: 'Optional: Your OpenAI Organization ID'
+        trigger:
+            action: show
+            field: default_driver
+            condition: value[openai]
+
+    gemini_api_key:
+        label: Gemini API Key
+        type: text
+        span: auto
+        comment: 'Enter your Google Gemini API key'
+        trigger:
+            action: show
+            field: default_driver
+            condition: value[gemini]
+
+    default_driver:
+        label: Default Driver
+        type: dropdown
+        options:
+            openai: OpenAI
+            gemini: Google Gemini
+        default: gemini
+        span: auto

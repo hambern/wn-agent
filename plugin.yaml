@@ -1,0 +1,5 @@
+plugin:
+    name: 'hambern.agent::lang.plugin.name'
+    description: 'hambern.agent::lang.plugin.description'
+    author: Hambern
+    icon: 'fas icon-robot'

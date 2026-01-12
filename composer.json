@@ -1,0 +1,15 @@
+{
+    "name": "hambern/wn-agent-plugin",
+    "type": "winter-plugin",
+    "description": "AI Agent interface for Winter CMS",
+    "authors": [
+        {
+            "name": "Hambern",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "openai-php/client": "^0.10.1",
+        "google-gemini-php/client": "^1.0"
+    }
+}
